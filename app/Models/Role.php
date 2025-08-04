@@ -9,12 +9,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Role extends Model
 {
     use HasFactory;
-    
+
     protected $fillable = [
         'nama'
     ];
 
-    public function employees() : HasMany {
-        return $this->hasMany(Employee::class);
+    // public function employees(): HasMany
+    // {
+    //     return $this->hasMany(Employee::class);
+    // }
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
     }
 }

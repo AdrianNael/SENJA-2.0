@@ -11,13 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('pics', function (Blueprint $table) {
-            $table->unsignedBigInteger('id', true);
-            $table->foreignId('kerjasama_id')->constrained('kerjasamas')->onDelete('cascade')->onUpdate('cascade');
-            $table->foreignId('employee_id')->constrained('employees')->onDelete('cascade')->onUpdate('cascade');
-            
-            // $table->timestamps();
-            $table->primary(['kerjasama_id','employee_id']);
+        Schema::create('upload_laporan_trails', function (Blueprint $table) {
+            $table->foreignId('laporan_id')->constrained('laporans')->onDelete('cascade')->onUpdate('cascade');
+            $table->foreignId('fungsi_direktorat_id')->constrained('fungsi_direktorats')->onDelete('cascade')->onUpdate('cascade');
+            $table->timestamps();
+
+            $table->primary(['laporan_id', 'fungsi_direktorat_id']);
         });
     }
 
