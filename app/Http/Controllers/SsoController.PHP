@@ -10,14 +10,30 @@ class SsoController extends Controller
 {
     public function ssoLogin(Request $request)
     {
+
         $username = $request->query('username');
         $token = $request->query('token_login');
+        $ssoMode = config('sso.mode');
 
-        if (!$username || !$token) {
-            return abort(403, 'Invalid SSO parameters');
+        dd($username, $token, $ssoMode);
+
+        $user = User::where('username', $username)->first();
+
+        if ($ssoMode) {
+            $checkToken = $request->query('token');
+            $checkUsername = $request->query('username');
+
+            $response = Http::get("https://sso.universitaspertamina.ac.id/sso-check", [
+                'token' => $checkToken,
+                'username' => $checkUsername
+            ]);
+
+            if (!$response->succesful()) {
+                return response()->json(['message' => 'SSO login faild'], 401);
+            }
         }
 
-        $user = User::where('name', $username)->first();
+        $user = User::where('username', $username)->first();
 
         if (!$user) {
             return redirect('https://sso.universitaspertamina.ac.id/login');
