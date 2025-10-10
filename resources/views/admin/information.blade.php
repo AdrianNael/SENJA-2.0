@@ -14,10 +14,11 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h3 class="mb-4">Pedoman</h3>
-                <hr/>
+                <hr />
                 <ul>
                     @foreach ($pedoman as $form)
-                        <li><a href={{ route("downloadDokumen",Crypt::encryptString($form->id)) }} target="_blank" rel="noopener noreferrer">{{ $form->nama }}</a></li>
+                        <li><a href={{ route('downloadDokumen', Crypt::encryptString($form->id)) }} target="_blank"
+                                rel="noopener noreferrer">{{ $form->nama }}</a></li>
                     @endforeach
                 </ul>
             </div>
@@ -25,10 +26,11 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h3 class="mb-4">Peraturan</h3>
-                <hr/>
+                <hr />
                 <ul>
                     @foreach ($peraturan as $form)
-                        <li><a href={{ route("download",$form->url) }} target="_blank" rel="noopener noreferrer">{{ $form->nama }}</a></li>
+                        <li><a href={{ route('downloadLaporan', $form->url) }} target="_blank"
+                                rel="noopener noreferrer">{{ $form->nama }}</a></li>
                     @endforeach
                 </ul>
             </div>
@@ -36,10 +38,11 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h3 class="mb-4">SOP</h3>
-                <hr/>
+                <hr />
                 <ul>
                     @foreach ($sop as $form)
-                        <li><a href={{ route("download",$form->url) }} target="_blank" rel="noopener noreferrer">{{ $form->nama }}</a></li>
+                        <li><a href={{ route('downloadKerjasama', $form->url) }} target="_blank"
+                                rel="noopener noreferrer">{{ $form->nama }}</a></li>
                     @endforeach
                 </ul>
             </div>
@@ -50,7 +53,8 @@
                 <hr>
                 <ul>
                     @foreach ($template as $form)
-                        <li><a href={{ route("download",$form->url) }} target="_blank" rel="noopener noreferrer">{{ $form->nama }}</a></li>
+                        <li><a href={{ route('downloadZip', $form->url) }} target="_blank"
+                                rel="noopener noreferrer">{{ $form->nama }}</a></li>
                     @endforeach
                 </ul>
             </div>
@@ -59,7 +63,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/bootstrap5@6.1.15/index.global.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/bootstrap5@6.1.15/index.global.min.js" crossorigin="anonymous">
+    </script>
     <script src="https://unpkg.com/@popperjs/core@2/dist/umd/popper.min.js"></script>
     <script src="https://unpkg.com/tippy.js@6/dist/tippy-bundle.umd.js"></script>
 
@@ -67,7 +72,7 @@
         document.title = "{{ $titlePage }}";
 
         //message with sweetalert
-        @if(session('success'))
+        @if (session('success'))
             Swal.fire({
                 icon: "success",
                 title: "BERHASIL",
@@ -75,7 +80,7 @@
                 showConfirmButton: false,
                 timer: 3000
             });
-        @elseif(session('error'))
+        @elseif (session('error'))
             Swal.fire({
                 icon: "error",
                 title: "GAGAL!",
@@ -85,7 +90,7 @@
             });
         @endif
 
-        document.addEventListener('DOMContentLoaded', function () {
+        document.addEventListener('DOMContentLoaded', function() {
             var calendar = document.getElementById('calendar');
             var calendar = new FullCalendar.Calendar(calendar, {
                 themeSystem: 'bootstrap5',
@@ -124,11 +129,9 @@
             });
             calendar.render();
 
-            document.getElementById("sidebarToggle").addEventListener("click", function () {
+            document.getElementById("sidebarToggle").addEventListener("click", function() {
                 calendar.updateSize()
             })
         });
-
     </script>
-
 @endsection

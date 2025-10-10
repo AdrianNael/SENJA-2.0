@@ -28,7 +28,8 @@
                                         <div>
                                             {{ $kerjasama->judul_dokumen }}
                                         </div>
-                                        <a href="{{ route('senja.show', $kerjasama->id) }}" class="btn btn-sm btn-primary px-3 mt-2" >
+                                        <a href="{{ route('senja.show', $kerjasama->id) }}"
+                                            class="btn btn-sm btn-primary px-3 mt-2">
                                             Detail <i class="fa-solid fa-angles-right"></i>
                                         </a>
                                     </td>
@@ -40,15 +41,19 @@
                                     </td>
                                     <td>
                                         <div style="text-align:center">
-                                            <button type="button" class="btn btn-primary" id="kontak_mitra"><i class="fa-solid fa-address-book"></i></button>
+                                            <button type="button" class="btn btn-primary" id="kontak_mitra"><i
+                                                    class="fa-solid fa-address-book"></i></button>
                                         </div>
                                     </td>
                                     <td>{{ $kerjasama->negara->name }}</td>
                                     <td>{{ $kerjasama->tipeKerjasama->nama }}</td>
                                     <td>
-                                        <select name="status_dokumen" data-id={{ $kerjasama->id }} class="form-select status-dokumen">
+                                        <select name="status_dokumen" data-id={{ $kerjasama->id }}
+                                            class="form-select status-dokumen">
                                             @foreach ($statusDokumen as $status)
-                                                <option value={{ $status->id }} @if($status->id == $kerjasama->status_dokumen_id) selected @endif>{{ $status->nama }}</option>
+                                                <option value={{ $status->id }}
+                                                    @if ($status->id == $kerjasama->status_dokumen_id) selected @endif>{{ $status->nama }}
+                                                </option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -71,7 +76,7 @@
         document.title = "{{ $titlePage }}";
 
         //message with sweetalert
-        @if(session('success'))
+        @if (session('success'))
             Swal.fire({
                 icon: "success",
                 title: "BERHASIL",
@@ -79,7 +84,7 @@
                 showConfirmButton: false,
                 timer: 3000
             });
-        @elseif(session('error'))
+        @elseif (session('error'))
             Swal.fire({
                 icon: "error",
                 title: " ERROR ",
@@ -92,15 +97,15 @@
         $(document).ready(function() {
             var valPrev;
             var state = true;
-            $(document).on('focusin', ".status-dokumen", function(){
+            $(document).on('focusin', ".status-dokumen", function() {
                 valPrev = $(this).val();
             }).on("change", ".status-dokumen", function(e) {
                 e.preventDefault();
 
-                let select      = $(this);
-                let id          = $(this).data("id");
-                let newStatus   = $(this).val();
-                let token       = $("meta[name='csrf-token']").attr("content");
+                let select = $(this);
+                let id = $(this).data("id");
+                let newStatus = $(this).val();
+                let token = $("meta[name='csrf-token']").attr("content");
 
                 if (newStatus == 6) {
                     swal.fire({
@@ -111,7 +116,7 @@
                         confirmButtonText: "Ya, sudah",
                         cancelButtonText: "Belum",
                     }).then((result) => {
-                        if(result.isConfirmed) {
+                        if (result.isConfirmed) {
                             $.ajax({
                                 url: `/update_status_dokumen/${id}`,
                                 type: "PUT",
@@ -129,9 +134,9 @@
                                         })
                                         Swal.showLoading()
                                     };
-                                	return xhr;
+                                    return xhr;
                                 },
-                                success:function(response){
+                                success: function(response) {
 
                                     // showing success message
                                     Swal.fire({
@@ -144,7 +149,7 @@
                                     // membuat dropdown yang dipilih tidak bisa diklik lagi
                                     select.attr("disabled", true);
                                 },
-                                error:function(jqXHR, textStatus, errorThrown) {
+                                error: function(jqXHR, textStatus, errorThrown) {
 
                                     // showing error message
                                     Swal.fire({
@@ -155,15 +160,13 @@
                                     });
                                 }
                             });
-                        }
-                        else{
+                        } else {
                             $(this).val(valPrev);
                             state = false;
                             $(this).change();
                         }
                     })
-                }
-                else if(state){
+                } else if (state) {
                     $.ajax({
                         url: `/update_status_dokumen/${id}`,
                         type: "PUT",
@@ -183,7 +186,7 @@
                             };
                             return xhr;
                         },
-                        success:function(response){
+                        success: function(response) {
 
                             //show success message
                             Swal.fire({
@@ -193,7 +196,7 @@
                                 timer: 3000,
                             });
                         },
-                        error:function(jqXHR, textStatus, errorThrown) {}
+                        error: function(jqXHR, textStatus, errorThrown) {}
                     });
                 }
                 state = true;

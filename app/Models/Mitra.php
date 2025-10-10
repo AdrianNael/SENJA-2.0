@@ -18,11 +18,13 @@ class Mitra extends Model
 
     public $timestamps = false;
 
-    public function kerjasama() : BelongsToMany {
-        return $this->belongsToMany(Kerjasama::class,"kerjasamas_has_mitras");
+    public function kerjasama(): BelongsToMany
+    {
+        return $this->belongsToMany(Kerjasama::class, "kerjasamas_has_mitras");
     }
 
-    public function jenisMitra() : BelongsTo {
+    public function jenisMitra(): BelongsTo
+    {
         return $this->belongsTo(JenisMitra::class);
     }
 }

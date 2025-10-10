@@ -27,44 +27,61 @@ use ZipArchive;
 
 class KerjasamaController extends Controller
 {
-    public function index(){
+    public function index()
+    {
         $title = 'SENJA - Daftar Kerja Sama';
-        $kerjasamas = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama","Completed")->pluck('id')))
-                    ->orderBy("id","DESC")
-                    ->get();
 
-        if (session("role")=="admin" || !session("role")) {
-            return view("admin.kerjasama.daftarKerjasama", compact('kerjasamas','title'));
-        } else if (session("role")=="user"){
-            return view("user.daftarKerjasama", compact('kerjasamas','title'));
+        $statusCompletedId = StatusDokumen::where("nama", "Completed")->value('id');
+
+        $kerjasamas = Kerjasama::with([
+            'mitra.jenisMitra',
+            'lingkupKerja',
+            'negara',
+            'tipeKerjasama',
+            'statusKerjasama'
+        ])
+            ->where("status_dokumen_id", $statusCompletedId)
+            ->orderBy("id", "DESC")
+            ->limit(100)
+            ->get();
+
+        if (session("role") == "admin" || !session("role")) {
+            return view("admin.kerjasama.daftarKerjasama", compact('kerjasamas', 'title'));
+        } else if (session("role") == "user") {
+            return view("user.daftarKerjasama", compact('kerjasamas', 'title'));
         }
     }
 
-    public function create(){
+
+
+    public function create()
+    {
         $title      = 'SENJA - Create Kerjasama';
         $tipes      = TipeKerjasama::all();
         $statuss    = StatusKerjasama::all();
         $lingkups   = LingkupKerja::all();
         $negaras    = Negara::orderBy("name")->get();
-        $mitras     = Mitra::whereIn("jenis_mitra_id", JenisMitra::where("status_aktif",true)
+        $jenisMitra   = JenisMitra::all();
+        $mitras     = Mitra::whereIn("jenis_mitra_id", JenisMitra::where("status_aktif", true)
             ->pluck("id"))
             ->orderBy("nama")
             ->get();
-        $data_kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama","Completed")->pluck('id')))
-            ->select("id","judul_dokumen")
+        $data_kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama", "Completed")->pluck('id')))
+            ->select("id", "judul_dokumen")
             ->get();
 
-        if (session("role")=="admin" || !session("role")) {
-            return view("admin.kerjasama.createKerjasamaAdmin", compact('tipes','statuss','lingkups','negaras','mitras','title',"data_kerjasama"));
-        } else if (session("role")=="user"){
-            return view("user.createKerjasama", compact('tipes','statuss','lingkups','negaras','mitras','title',"data_kerjasama"));
+        if (session("role") == "admin" || !session("role")) {
+            return view("admin.kerjasama.createKerjasamaAdmin", compact('tipes', 'statuss', 'lingkups', 'negaras', 'mitras', 'title', "data_kerjasama", "jenisMitra"));
+        } else if (session("role") == "user") {
+            return view("user.createKerjasama", compact('tipes', 'statuss', 'lingkups', 'negaras', 'mitras', 'title', "data_kerjasama", "jenisMitra"));
         }
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request){
+    public function store(Request $request)
+    {
         //validate form
         $request->validate([
             'file'              => 'required',
@@ -75,7 +92,9 @@ class KerjasamaController extends Controller
             'negara'            => 'required',
             'judul'             => 'required',
             'mitra'             => 'required',
-        ],[
+            'other_mitra'       => 'nullable|string|max:255',
+            'jenis_mitra_baru'  => 'nullable',
+        ], [
             'file.required'             => 'File dokumen diperlukan (min. 1)',
             'file.*.mimes'              => 'Hanya menerima : pdf, doc, docx',
             'tipe.required'             => 'Tipe kerjasama diperlukan',
@@ -96,7 +115,38 @@ class KerjasamaController extends Controller
             'negara_id'             => $request->negara,
             "parent_id"             => $request->relasi_dokumen,
         ]);
-        $kerjasama->mitra()->sync($request->mitra);
+
+        // ============ Tambah Mitra Baru jika pilih "Others" ============
+        $mitras = $request->mitra;
+
+        if (in_array('other', $mitras)) {
+            if ($request->filled('other_mitra') && $request->filled('jenis_mitra_baru')) {
+
+                // cek apakah mitra sudah ada (case insensitive)
+                $cekMitra = Mitra::whereRaw('LOWER(nama) = ?', [strtolower($request->other_mitra)])->first();
+
+                if ($cekMitra) {
+                    return redirect()->route('senja.index')->with(['error' => 'Mitra sudah ada! Silakan pilih dari daftar.']);
+                }
+
+                // kalau belum ada → buat mitra baru
+                $newMitra = Mitra::create([
+                    'nama'           => $request->other_mitra,
+                    'jenis_mitra_id' => $request->jenis_mitra_baru,
+                ]);
+
+                $mitras = array_diff($mitras, ['other']);
+                $mitras[] = $newMitra->id;
+            } else {
+                return back()->withErrors([
+                    'other_mitra' => 'Nama Mitra dan Jenis Mitra wajib diisi jika memilih Others.',
+                ])->withInput();
+            }
+        }
+
+
+        // attach mitra
+        $kerjasama->mitra()->sync($mitras);
 
         //upload file
         foreach ($request->file('file') as $value) {
@@ -110,9 +160,9 @@ class KerjasamaController extends Controller
             ]);
         }
 
-        if (session("role")=="admin" || !session("role")) {
+        if (session("role") == "admin" || !session("role")) {
             return redirect()->route("requestKerjasama")->with(['success' => 'Data Berhasil Disimpan!']);
-        } else if (session("role")=="user"){
+        } else if (session("role") == "user") {
             return redirect()->route('inisiasiKerjasama')->with(['success' => 'Data Berhasil Disimpan!']);
         }
     }
@@ -120,7 +170,7 @@ class KerjasamaController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(int $id) : View
+    public function show(int $id): View
     {
         $kerjasama = Kerjasama::findOrFail($id);
 
@@ -132,7 +182,8 @@ class KerjasamaController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(int $id){
+    public function edit(int $id)
+    {
         $title = 'SENJA - Edit Kerjasama';
 
         $tipes          = TipeKerjasama::all();
@@ -142,18 +193,19 @@ class KerjasamaController extends Controller
         $employees      = Employee::orderBy("nama")->get();
         $jenis_mitra    = JenisMitra::all();
         $unit           = FungsiDirektorat::orderBy("nama")->get();
-        $mitras         = Mitra::whereIn("jenis_mitra_id", JenisMitra::where("status_aktif",true)
+        $mitras         = Mitra::whereIn("jenis_mitra_id", JenisMitra::where("status_aktif", true)
             ->pluck("id"))
             ->orderBy("nama")
             ->get();
-        $data_kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama","Completed")->pluck('id')))
-            ->select("id","judul_dokumen")
+        $data_kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama", "Completed")->pluck('id')))
+            ->select("id", "judul_dokumen")
             ->get();
 
         $kerjasama = Kerjasama::findOrFail($id);
+        $jenisMitra   = JenisMitra::all();
 
         //render view
-        if (session("role")=="admin" || !session("role")) {
+        if (session("role") == "admin" || !session("role")) {
             return view("admin.kerjasama.editKerjasama", compact(
                 'tipes',
                 'statuss',
@@ -165,8 +217,9 @@ class KerjasamaController extends Controller
                 'title',
                 "jenis_mitra",
                 "data_kerjasama",
+                "jenisMitra",
             ));
-        } else if (session("role")=="user"){
+        } else if (session("role") == "user") {
             return view("user.editKerjasama", compact(
                 'tipes',
                 'statuss',
@@ -179,11 +232,13 @@ class KerjasamaController extends Controller
                 "jenis_mitra",
                 "unit",
                 "data_kerjasama",
+                "jenisMitra",
             ));
         }
     }
 
-    public function update(Request $request, int $id){
+    public function update(Request $request, int $id)
+    {
         //validate form
         $request->validate([
             'tipe'              => 'required',
@@ -196,7 +251,7 @@ class KerjasamaController extends Controller
             'tgl_mulai'         => 'required|date',
             'tgl_selesai'       => 'required|date|after:tgl_mulai',
             'mitra'             => 'required',
-        ],[
+        ], [
             'tipe.required'             => 'Tipe kerjasama diperlukan',
             'lingkup.required'          => 'Lingkup Kerja diperlukan',
             'nilai_kontrak.gte'         => 'Nilai Kontrak tidak boleh kurang dari 0',
@@ -212,7 +267,7 @@ class KerjasamaController extends Controller
 
         $kerjasama = Kerjasama::findOrFail($id);
 
-        //update Kerjasama
+        // update data kerjasama
         $kerjasama->update([
             'tipe_kerjasama_id'     => $request->tipe,
             'status_kerjasama_id'   => $request->status,
@@ -228,18 +283,42 @@ class KerjasamaController extends Controller
         ]);
 
         $kerjasama->employee()->sync($request->namaNarahubung);
-        $kerjasama->mitra()->sync($request->mitra);
+
+        // === HANDLE MITRA ===
+        $mitras = $request->mitra;
+
+        if (in_array("other", $mitras)) {
+            // hapus "other"
+            $mitras = array_diff($mitras, ["other"]);
+
+            // kalau user isi mitra baru
+            if ($request->filled("other_mitra") && $request->filled("jenis_mitra_baru")) {
+
+                // cek apakah nama mitra sudah ada
+                $cekMitra = Mitra::whereRaw('LOWER(nama) = ?', [strtolower($request->other_mitra)])->first();
+
+                if ($cekMitra) {
+                    // kalau sudah ada, balikin ke form dengan pesan error
+                    return redirect()->route('senja.index')->with(['error' => 'Mitra sudah ada! Silakan pilih dari daftar.']);
+                }
+
+                // kalau belum ada → buat data baru
+                $mitraBaru = Mitra::create([
+                    "nama"           => $request->other_mitra,
+                    "jenis_mitra_id" => $request->jenis_mitra_baru,
+                ]);
+                $mitras[] = $mitraBaru->id;
+            }
+        }
+
+        // sync hanya ID valid (angka)
+        $kerjasama->mitra()->sync($mitras);
 
         return redirect()->route('senja.index')->with(['success' => 'Data Berhasil Di-update!']);
-
-        // if (session("role")=="admin" || !session("role")) {
-        //     return redirect()->route('senja.index')->with(['success' => 'Data Berhasil Di-update!']);
-        // } else if (session("role")=="user"){
-        //     return redirect()->route('inisiasiKerjasama')->with(['success' => 'Data Berhasil Di-update!']);
-        // }
     }
 
-    public function userUpdate(Request $request, int $id) : RedirectResponse
+
+    public function userUpdate(Request $request, int $id): RedirectResponse
     {
         //validate form
         $request->validate([
@@ -250,7 +329,7 @@ class KerjasamaController extends Controller
             'negara'            => 'required',
             'judul'             => 'required',
             'mitra'             => 'required',
-        ],[
+        ], [
             'file.*.mimes'              => 'Hanya menerima : pdf, doc, docx',
             'tipe.required'             => 'Tipe kerjasama diperlukan',
             'lingkup.required'          => 'Lingkup Kerja diperlukan',
@@ -264,7 +343,7 @@ class KerjasamaController extends Controller
         if ($request->hasFile('file')) {
             // delete old file
             foreach ($kerjasama->kerjasamaFile as $value) {
-                File::delete(storage_path('app/private/'. $value->hash_name));
+                File::delete(storage_path('app/private/' . $value->hash_name));
                 KerjasamaFile::destroy($value->id);
             }
 
@@ -318,20 +397,20 @@ class KerjasamaController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(int $id) :RedirectResponse
+    public function destroy(int $id): RedirectResponse
     {
         $kerjasama = Kerjasama::findOrFail($id);
 
         //delete file kerjasama
         foreach ($kerjasama->kerjasamaFile as $value) {
-            File::delete(storage_path('app/private/'. $value->hash_name));
+            File::delete(storage_path('app/private/' . $value->hash_name));
 
             $value->delete();
         }
 
         // delete laporan kerjasama
         foreach ($kerjasama->laporan as $value) {
-            File::delete(storage_path('app/private/'. $value->hash_name));
+            File::delete(storage_path('app/private/' . $value->hash_name));
 
             $value->delete();
         }
@@ -342,13 +421,13 @@ class KerjasamaController extends Controller
         return redirect()->route('senja.index')->with(['success' => 'Data Berhasil Dihapus!']);
     }
 
-    public function destroyFileKerjasama(int $id) :RedirectResponse
+    public function destroyFileKerjasama(int $id): RedirectResponse
     {
         $kerjasama = Kerjasama::findOrFail($id);
 
         //delete file
         foreach ($kerjasama->kerjasamaFile as $value) {
-            File::delete(storage_path('app/private/dump/'. $value->hash_name));
+            File::delete(storage_path('app/private/dump/' . $value->hash_name));
         }
 
         //delete kerjasama
@@ -357,20 +436,22 @@ class KerjasamaController extends Controller
         return redirect()->route('senja.index')->with(['success' => 'Data Berhasil Dihapus!']);
     }
 
-    public function downloadKerjasama($id) : HttpFoundationResponse
+    public function downloadKerjasama($id): HttpFoundationResponse
     {
         $file = KerjasamaFile::findOrFail(Crypt::decryptString($id));
 
-        return response()->file(storage_path("\app\private/".$file->hash_name),["Content-Disposition"=>'inline;filename="'.$file->file_name.'"']);
+        return response()->file(storage_path('app/private/' . $file->hash_name), [
+            "Content-Disposition" => 'inline; filename="' . $file->file_name . '"'
+        ]);
     }
 
-    public function downloadLaporan($id) : HttpFoundationResponse
+    public function downloadLaporan($id): HttpFoundationResponse
     {
         $file = Laporan::findOrFail(Crypt::decryptString($id));
-        return response()->file(storage_path("\app\private/".$file->hash_name),["Content-Disposition"=>'inline;filename="'.$file->file_name.'"']);
+        return response()->file(storage_path("\app\private/" . $file->hash_name), ["Content-Disposition" => 'inline;filename="' . $file->file_name . '"']);
     }
 
-    public function downloadZip(Kerjasama $kerjasama) : HttpFoundationResponse
+    public function downloadZip(Kerjasama $kerjasama): HttpFoundationResponse
     {
         $zip_file = "$kerjasama->judul_dokumen.zip"; // nama zip file
 
@@ -378,7 +459,7 @@ class KerjasamaController extends Controller
         $zip->open($zip_file, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         foreach ($kerjasama->kerjasamaFile as $value) {
-            $zip->addFile(storage_path("\app\private/$value->hash_name"),$value->file_name);
+            $zip->addFile(storage_path("\app\private/$value->hash_name"), $value->file_name);
         }
 
         $zip->close();
@@ -390,27 +471,39 @@ class KerjasamaController extends Controller
         }
     }
 
-    public function inisiasiKerjasama() : View {
+    public function inisiasiKerjasama(): View
+    {
         $titlePage = "SENJA - Inisiasi Kerjasama";
-        $kerjasamas = Kerjasama::whereIn("status_dokumen_id", (StatusDokumen::whereNot("nama","Completed")->pluck('id')))
-                        ->orderBy("id","DESC")
-                        ->get();
 
-        return view("user.inisiasiKerjasama", compact("titlePage","kerjasamas"));
+        $kerjasamas = Kerjasama::with([
+            'lingkupKerja.parent',
+            'mitra.jenisMitra',
+            'negara',
+            'tipeKerjasama'
+        ])
+            ->whereIn(
+                'status_dokumen_id',
+                StatusDokumen::whereNot('nama', 'Completed')->pluck('id')
+            )
+            ->orderBy('id', 'DESC')
+            ->get();
+
+        return view("user.inisiasiKerjasama", compact("titlePage", "kerjasamas"));
     }
 
-    public function requestKerjasama() : View
+
+    public function requestKerjasama(): View
     {
         $titlePage      = "SENJA - Request Kerjasama";
-        $kerjasamas     = Kerjasama::whereNot("status_dokumen_id", (StatusDokumen::where("nama","Completed")->pluck('id')))
-            ->orderBy("id","DESC")
+        $kerjasamas     = Kerjasama::whereNot("status_dokumen_id", (StatusDokumen::where("nama", "Completed")->pluck('id')))
+            ->orderBy("id", "DESC")
             ->get();
         $statusDokumen  = StatusDokumen::all();
 
-        return view("admin.kerjasama.requestKerjasama", compact("titlePage","kerjasamas","statusDokumen"));
+        return view("admin.kerjasama.requestKerjasama", compact("titlePage", "kerjasamas", "statusDokumen"));
     }
 
-    public function updateStatusDoc(Request $request, int $id) : JsonResponse
+    public function updateStatusDoc(Request $request, int $id): JsonResponse
     {
         $newStatus = $request->newStatus;
         $kerjasama = Kerjasama::findOrFail($id);
@@ -429,13 +522,13 @@ class KerjasamaController extends Controller
         ]);
     }
 
-    public function storeDokumen(Request $request) : JsonResponse
+    public function storeDokumen(Request $request): JsonResponse
     {
         $request->validate([
             "kerjasama_id"  => "required",
             "files"         => "required",
             "files.*"       => "mimes:pdf,docx,doc",
-        ],[
+        ], [
             "kerjasama_id.required" => "Kerjasama is missing",
             "files.required"        => "Dokumen Kerja Sama dibutuhkan (Min. 1)",
             "files.*.mimes"         => "Hanya bisa terima pdf, doc, atau docx",
@@ -450,7 +543,6 @@ class KerjasamaController extends Controller
                 "hash_name"     => $hashname,
                 "kerjasama_id"  => $request->kerjasama_id,
             ]);
-
         }
 
         return response()->json([
@@ -459,9 +551,9 @@ class KerjasamaController extends Controller
         ]);
     }
 
-    public function destroyDokumen(KerjasamaFile $file) : JsonResponse
+    public function destroyDokumen(KerjasamaFile $file): JsonResponse
     {
-        File::delete(storage_path('app/private/'. $file->hash_name));
+        File::delete(storage_path('app/private/' . $file->hash_name));
 
         $file->delete();
 
@@ -471,10 +563,10 @@ class KerjasamaController extends Controller
         ]);
     }
 
-    public function getKerjasama() : JsonResponse
+    public function getKerjasama(): JsonResponse
     {
-        $kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama","Completed")->pluck('id')))
-            ->select("id","judul_dokumen")
+        $kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama", "Completed")->pluck('id')))
+            ->select("id", "judul_dokumen")
             ->get();
 
         return response()->json([
@@ -484,7 +576,7 @@ class KerjasamaController extends Controller
         ]);
     }
 
-    public function renewKerjasama(int $id) : View
+    public function renewKerjasama(int $id): View
     {
         $title = 'SENJA - Edit Kerjasama';
 
@@ -492,12 +584,12 @@ class KerjasamaController extends Controller
         $lingkups       = LingkupKerja::all();
         $negaras        = Negara::orderBy("name")->get();
         $employees      = Employee::orderBy("nama")->get();
-        $mitras         = Mitra::whereIn("jenis_mitra_id", JenisMitra::where("status_aktif",true)
+        $mitras         = Mitra::whereIn("jenis_mitra_id", JenisMitra::where("status_aktif", true)
             ->pluck("id"))
             ->orderBy("nama")
             ->get();
-        $data_kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama","Completed")->pluck('id')))
-            ->select("id","judul_dokumen")
+        $data_kerjasama = Kerjasama::where("status_dokumen_id", (StatusDokumen::where("nama", "Completed")->pluck('id')))
+            ->select("id", "judul_dokumen")
             ->get();
 
         $kerjasama = Kerjasama::findOrFail($id);

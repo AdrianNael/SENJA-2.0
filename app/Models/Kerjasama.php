@@ -28,48 +28,58 @@ class Kerjasama extends Model
         'negara_id',
     ];
 
-    public function employee(): BelongsToMany {
-        return $this->belongsToMany(Employee::class,'pics')->orderByPivot('id');
+    public function employee(): BelongsToMany
+    {
+        return $this->belongsToMany(Employee::class, 'pics')->orderByPivot('id');
     }
 
-    public function statusKerjasama(): BelongsTo {
+    public function statusKerjasama(): BelongsTo
+    {
         return $this->belongsTo(StatusKerjasama::class, 'status_kerjasama_id');
     }
 
-    public function tipeKerjasama() : BelongsTo {
+    public function tipeKerjasama(): BelongsTo
+    {
         return $this->belongsTo(TipeKerjasama::class, "tipe_kerjasama_id");
     }
 
-    public function lingkupKerja() : BelongsTo {
+    public function lingkupKerja(): BelongsTo
+    {
         return $this->belongsTo(LingkupKerja::class)->with("parent");
     }
 
-    public function negara() : BelongsTo {
+    public function negara(): BelongsTo
+    {
         return $this->belongsTo(Negara::class);
     }
 
-    public function mitra() : BelongsToMany {
-        return $this->belongsToMany(Mitra::class,"kerjasamas_has_mitras");
+    public function mitra(): BelongsToMany
+    {
+        return $this->belongsToMany(Mitra::class, "kerjasamas_has_mitras");
     }
 
-    public function statusDokumen(): BelongsTo {
+    public function statusDokumen(): BelongsTo
+    {
         return $this->belongsTo(statusDokumen::class);
     }
 
-    public function laporan() : HasMany {
+    public function laporan(): HasMany
+    {
         return $this->hasMany(Laporan::class);
     }
 
-    public function kerjasamaFile() : HasMany {
+    public function kerjasamaFile(): HasMany
+    {
         return $this->hasMany(KerjasamaFile::class);
     }
 
-    public function parent() : BelongsTo {
+    public function parent(): BelongsTo
+    {
         return $this->belongsTo(Kerjasama::class, 'parent_id', 'id');
     }
 
-    public function child() : HasMany {
+    public function child(): HasMany
+    {
         return $this->hasMany(Kerjasama::class, 'parent_id');
     }
-
 }

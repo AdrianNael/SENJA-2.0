@@ -18,9 +18,9 @@ class FormController extends Controller
     {
         $titlePage = "SENJA - Manage Form";
 
-        $docs = Form::orderBy("id","DESC")->get();
+        $docs = Form::orderBy("id", "DESC")->get();
 
-        return view('admin.document.manageDoc', compact("titlePage","docs"));
+        return view('admin.document.manageDoc', compact("titlePage", "docs"));
     }
 
     /**
@@ -32,7 +32,7 @@ class FormController extends Controller
 
         $tipeForm = TipeForm::all();
 
-        return view('admin.document.createDoc', compact("titlePage","tipeForm"));
+        return view('admin.document.createDoc', compact("titlePage", "tipeForm"));
     }
 
     /**
@@ -44,16 +44,16 @@ class FormController extends Controller
             "file"      => "required|mimes:pdf,doc,docx",
             "judul_doc" => "required",
             "tipe_doc"  => "required",
-        ],[
+        ], [
             "file.required"     => "File diperlukan",
             "file.mimes"        => "File yang diterima hanya .pdf, .doc, .docx",
-            "judul_doc.required"=> "Judul Dokumen diperlukan",
+            "judul_doc.required" => "Judul Dokumen diperlukan",
             "tipe_doc.required" => "Tipe Dokumen diperlukan",
         ]);
 
         $file = $request->file('file');
         $filename = $file->hashName();
-        $file->storeAs($filename);
+        $file->storeAs('private', $filename);
 
         //create Kerjasama
         Form::create([
@@ -82,7 +82,7 @@ class FormController extends Controller
 
         $tipeForm = TipeForm::all();
 
-        return view('admin.document.editDoc', compact("titlePage","tipeForm","form"));
+        return view('admin.document.editDoc', compact("titlePage", "tipeForm", "form"));
     }
 
     /**
@@ -94,9 +94,9 @@ class FormController extends Controller
 
             $file = $request->file('file');
             $filename = $file->hashName();
-            $file->storeAs('dump', $filename);
+            $file->storeAs('private', $filename);
 
-            File::delete(storage_path('app/private/dump/'. $form->url));
+            File::delete(storage_path('app/private/' . $form->url));
 
             //update Kerjasama
             $form->update([
@@ -117,10 +117,10 @@ class FormController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Form $form) : RedirectResponse
+    public function destroy(Form $form): RedirectResponse
     {
         //delete file
-        File::delete(storage_path('app/private/dump/'. $form->url));
+        File::delete(storage_path('app/private/' . $form->url));
 
         //delete form
         $form->delete();
@@ -132,6 +132,14 @@ class FormController extends Controller
     public function downloadDokumen($id)
     {
         $file = Form::findOrFail(Crypt::decryptString($id));
-        return response()->file(storage_path("\app\private/".$file->url),["Content-Disposition"=>'inline;filename="'.$file->nama.'"']);
+        $path = storage_path('app/private/' . $file->url);
+
+        if (!file_exists($path)) {
+            abort(404, 'File tidak ditemukan');
+        }
+
+        return response()->file($path, [
+            'Content-Disposition' => 'inline; filename="' . $file->nama . '"'
+        ]);
     }
 }
